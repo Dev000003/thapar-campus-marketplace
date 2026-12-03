@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:3000**. The first visit creates a persistent PGlite PostgreSQL database in `.classroom/postgres` and applies the real migrations and seed. Allow a few seconds for initialization. Visitors start signed out. Register a fictional profile, or sign in as a fictional name, an `@thapar.edu` demo address, and a hostel. Visit /login to use another fictional profile. This mode is intended for a local practical with fictional data. The Supabase configuration below enables actual email verification and campus accounts.
+Open **http://localhost:3000**. The first visit creates a persistent PGlite PostgreSQL database in `.classroom/postgres` and applies the real migrations and seed. Allow a few seconds for initialization. Visitors start signed out. Register a fictional profile, or sign in as a fictional name, an `@thapar.edu` demo address, and a hostel. Visit /login to use another fictional profile. This mode is intended for a local practical with fictional data. The hosted demo uses a Supabase session with the same profile inputs.
 
 | Seed data | Count |
 |---|---:|
@@ -29,8 +29,8 @@ The supplied boys’ names are preserved. For the girls’ list, Vasudha E and G
 
 1. Start Docker Desktop or another Docker-compatible engine. From the extracted project root, run `npx --yes supabase@2.122.1 start`. First startup pulls the service images, applies every migration and seeds the database. Run `npx --yes supabase@2.122.1 status` to see the API URL, local keys, Studio and the email inbox. The local Supabase stack uses the same Google OAuth flow as a hosted project; configure its Google provider before testing real student sign-in.
 2. Run `cp .env.example .env.local`. Set `NEXT_PUBLIC_SUPABASE_URL` to the local API URL, typically `http://127.0.0.1:54321`. Set `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the **publishable** key (or the legacy **anon** key). Stop and restart `npm run dev` after editing this file.
-3. The student form asks for full name, `@thapar.edu` email and hostel. Classroom mode accepts fictional profiles directly. Connected mode verifies the university Google account. For local Supabase OAuth, create a Google Web OAuth client, register http://127.0.0.1:54321/auth/v1/callback as its redirect URI, enable the Google provider in supabase/config.toml under [auth.external.google] with enabled = true, client_id and secret read from environment, then restart the stack. Open http://localhost:3000/login.
-4. To sign in as the fictional accounts, follow **Create the demo logins** below. Open separate browser profiles or a private window for a two-student Realtime demonstration. To stop the local services, run `npx --yes supabase@2.122.1 stop`.
+3. In Supabase Authentication settings, enable anonymous sign-ins. At http://localhost:3000/login, enter a fictional name, an @thapar.edu address and a hostel. Your browser keeps the session. The typed address does not give access to another session's data.
+4. To stop the local services, run `npx --yes supabase@2.122.1 stop`.
 
 ## Connect a hosted Supabase project
 
@@ -44,7 +44,7 @@ The supplied boys’ names are preserved. For the girls’ list, Vasudha E and G
    ```
 
    For a campus instance with only real student accounts, use `db push` without the seed option. The hostel and category lookup tables are populated by a migration in both cases.
-3. In Supabase Authentication → Providers, enable Google. In Google Cloud create a Web OAuth client and register the exact callback URI shown by Supabase. Copy its client ID and secret into the Google provider settings. In Supabase URL Configuration set the frontend Site URL and allow its /login redirect. The database requires a confirmed @thapar.edu identity. Use the same Google account when returning.
+3. In Supabase Authentication → Sign In / Providers, enable anonymous sign-ins for the hosted demo. The app checks the @thapar.edu format and creates a profile tied to the current browser session. Use fictional details. Signing out ends access to that demo profile on this browser.
 4. Restart the frontend with `npm run dev`. For a production Node server, set the same two public values **before building**, run `npm ci && npm run build && npm start` and visit the configured site URL. The Supabase mode disables the classroom persona API. This repository uses Node server routes and supports a standard Next.js Node deployment.
 
 The migrations create the private `listing-photos` bucket, its 5 MiB object limit, folder policies and the Realtime publication entry. Both Supabase values are required when connecting. If authorization fails, check that migrations ran, email confirmation succeeded and the account was created after the campus schema was installed. [Supabase local development](https://supabase.com/docs/guides/local-development/cli/getting-started) · [Storage access](https://supabase.com/docs/guides/storage/security/access-control) · [Realtime changes](https://supabase.com/docs/guides/realtime/postgres-changes)
@@ -55,7 +55,7 @@ The SQL seed creates the 20 labelled student profiles and their inventory. The A
 
 1. Run `cp .env.seed.example .env.seed.local`.
 2. Set `SUPABASE_URL` to the same project URL. Set `SUPABASE_SECRET_KEY` to its secret key (or legacy service-role key). Set `DEMO_PASSWORD` to a password of your choice, at least 12 characters. Both env files are gitignored.
-3. Run `npm run seed:accounts`. Already-linked profiles are skipped. The generated identities can be used in direct Auth API tests with the chosen password, for example `demo01@campus.example.invalid` (Jasmine Kaur) or `demo17@campus.example.invalid` (Jyotirmay). The app login form uses Google OAuth and does not provide a password sign-in control. All 20 email addresses use the same two-digit sequence. The reserved domain makes the identities recognizably fictional. The Admin API confirms these demo identities. Real students use their campus inboxes.
+3. Run `npm run seed:accounts`. Already-linked profiles are skipped. The generated identities can be used in direct Auth API tests with the chosen password, for example `demo01@campus.example.invalid` (Jasmine Kaur) or `demo17@campus.example.invalid` (Jyotirmay). These accounts are for direct Auth API tests. The hosted demo form starts a browser session. All 20 email addresses use the same two-digit sequence. The reserved domain makes the identities recognizably fictional. The Admin API confirms these demo identities. Real students use their campus inboxes.
 
 ## Application pages
 
@@ -130,10 +130,10 @@ Classroom mode has no password authentication: names, email addresses and hostel
 
 ## Vercel deployment
 
-1. Configure a hosted Supabase project and Google OAuth as above; apply migrations before deploying.
+1. Configure a hosted Supabase project and enable anonymous sign-ins as above. Apply migrations before deploying.
 2. Push this source folder to your own Git repository, excluding `.env*` secrets, `node_modules`, `.next`, and `.classroom` (see `.gitignore`). Import that repository into Vercel. Select Next.js, Node 24, install command `npm ci`, build command `npm run build`; leave the output directory at the framework default.
 3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and any Preview environment you use. Also set `CLASSROOM_DISABLED=1`. Never add a service-role/secret key with a `NEXT_PUBLIC_` prefix.
-4. Deploy. In Supabase Auth set Site URL to your production HTTPS origin and allow `https://YOUR-SITE.vercel.app/login`. Allow `http://localhost:3000/login` for development. In Google configure the **Supabase** callback URI, not the frontend login page.
+4. Deploy. In Supabase Auth set Site URL to your production HTTPS origin and allow `https://YOUR-SITE.vercel.app/login`. Allow `http://localhost:3000/login` for development. 
 5. Redeploy after changing public environment variables. Test two actual campus accounts, photo upload, private chat, refresh persistence and mobile layout using `docs/ACCEPTANCE.md` before sharing the deployment.
 
 No Vercel deployment or external account changes were performed by this audit. Configuration references: [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [Google provider](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables).

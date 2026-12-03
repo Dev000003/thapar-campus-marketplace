@@ -21,7 +21,6 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { Listing } from "@/lib/types";
 import { asking, stateLabel } from "@/lib/types";
-import { classroom } from "@/lib/market";
 import { useMarket } from "./store";
 const icons = {
   books: BookOpen,
@@ -74,12 +73,10 @@ export function Gate({ children }: { children: ReactNode }) {
       <div className="gate">
         <h2>Open the campus marketplace</h2>
         <p>
-          {classroom
-            ? "Enter a fictional profile with an @thapar.edu demo email to try the project."
-            : "Sign in with your confirmed TIET email to browse and contact students."}
+          Enter a fictional profile with an @thapar.edu address to try the marketplace.
         </p>
         <Link className="btn primary" href="/login">
-          {classroom ? "Create a demo profile" : "Sign in"}
+          Create a demo profile
         </Link>
       </div>
     );

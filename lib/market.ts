@@ -14,7 +14,6 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
 export const classroom = !url && !key;
 const configError = Boolean(url) !== Boolean(key);
 export const supabase = url && key ? createClient(url, key) : null;
-export const campusDomain = "thapar.edu";
 const bucket = "listing-photos";
 async function local<T>(
   op: string,
@@ -389,19 +388,12 @@ export async function deleteListing(listing: Listing) {
 export type CampusProfile = { name: string; email: string; hostel: string };
 export async function enterCampus(fields: CampusProfile) {
   if (classroom) return local("profile-login", fields);
-  return result(await supabase!.rpc("enter_campus", {
+  const client = supabase!;
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  if (data.session && !data.session.user.is_anonymous) await signOut();
+  if (!data.session?.user.is_anonymous) result(await client.auth.signInAnonymously());
+  return result(await client.rpc("enter_campus_demo", {
     p_name: fields.name, p_email: fields.email, p_hostel: fields.hostel,
   }));
-}
-export async function hasSession() {
-  if (!supabase) return false;
-  const {data, error} = await supabase.auth.getSession();
-  if (error) throw error;
-  return Boolean(data.session);
-}
-export async function startCampusLogin(redirectTo: string) {
-  const {error} = await supabase!.auth.signInWithOAuth({provider: "google", options: {
-    redirectTo, queryParams: {hd: campusDomain, prompt: "select_account"},
-  }});
-  if (error) throw error;
 }
