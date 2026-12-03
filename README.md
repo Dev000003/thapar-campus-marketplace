@@ -44,7 +44,7 @@ The supplied boys’ names are preserved. For the girls’ list, Vasudha E and G
    ```
 
    For a campus instance with only real student accounts, use `db push` without the seed option. The hostel and category lookup tables are populated by a migration in both cases.
-3. In Supabase Authentication → Sign In / Providers, enable anonymous sign-ins for the hosted demo. The app checks the @thapar.edu format and creates a profile tied to the current browser session. Use fictional details. Signing out ends access to that demo profile on this browser.
+3. In Supabase Authentication → Sign In / Providers, enable anonymous sign-ins for the hosted demo. The app checks the @thapar.edu format and creates a profile tied to the current browser session. Use fictional details. Exit demo hides the profile until you enter the same details in the same browser. A different browser or cleared site data starts a new session.
 4. Restart the frontend with `npm run dev`. For a production Node server, set the same two public values **before building**, run `npm ci && npm run build && npm start` and visit the configured site URL. The Supabase mode disables the classroom persona API. This repository uses Node server routes and supports a standard Next.js Node deployment.
 
 The migrations create the private `listing-photos` bucket, its 5 MiB object limit, folder policies and the Realtime publication entry. Both Supabase values are required when connecting. If authorization fails, check that migrations ran, email confirmation succeeded and the account was created after the campus schema was installed. [Supabase local development](https://supabase.com/docs/guides/local-development/cli/getting-started) · [Storage access](https://supabase.com/docs/guides/storage/security/access-control) · [Realtime changes](https://supabase.com/docs/guides/realtime/postgres-changes)
@@ -133,7 +133,7 @@ Classroom mode has no password authentication: names, email addresses and hostel
 1. Configure a hosted Supabase project and enable anonymous sign-ins as above. Apply migrations before deploying.
 2. Push this source folder to your own Git repository, excluding `.env*` secrets, `node_modules`, `.next`, and `.classroom` (see `.gitignore`). Import that repository into Vercel. Select Next.js, Node 24, install command `npm ci`, build command `npm run build`; leave the output directory at the framework default.
 3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Production and any Preview environment you use. Also set `CLASSROOM_DISABLED=1`. Never add a service-role/secret key with a `NEXT_PUBLIC_` prefix.
-4. Deploy. In Supabase Auth set Site URL to your production HTTPS origin and allow `https://YOUR-SITE.vercel.app/login`. Allow `http://localhost:3000/login` for development. 
+4. Deploy. In Supabase Auth set Site URL to your production HTTPS origin and allow `https://YOUR-SITE.vercel.app/login`. Allow `http://localhost:3000/login` for development.
 5. Redeploy after changing public environment variables. Test two actual campus accounts, photo upload, private chat, refresh persistence and mobile layout using `docs/ACCEPTANCE.md` before sharing the deployment.
 
 No Vercel deployment or external account changes were performed by this audit. Configuration references: [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [Google provider](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables).

@@ -15,6 +15,8 @@ export const classroom = !url && !key;
 const configError = Boolean(url) !== Boolean(key);
 export const supabase = url && key ? createClient(url, key) : null;
 const bucket = "listing-photos";
+export const demoExitKey = "campusx:paused-demo";
+
 async function local<T>(
   op: string,
   body: Record<string, unknown> = {},
@@ -66,7 +68,9 @@ export async function snapshot(): Promise<Snapshot> {
   ]);
   if (session.error) throw session.error;
   const base = { ...empty, hostels, categories } as unknown as Snapshot;
-  if (!session.data.session) return base;
+  const current = session.data.session;
+  if (!current || (current.user.is_anonymous && localStorage.getItem(demoExitKey) === current.user.id))
+    return base;
   const account = (result(await supabase!.rpc("my_account")) || [])[0];
   if (!account) return base;
   const [students, listings, requests, conversations, members] =
@@ -103,11 +107,20 @@ export async function demoProfiles(): Promise<
 }
 export const chooseDemo = (number: number) => local("persona", { number });
 export async function signOut() {
-  if (classroom) await chooseDemo(0);
-  else {
-    const { error } = await supabase!.auth.signOut({ scope: "local" });
-    if (error) throw error;
+  if (classroom) {
+    await chooseDemo(0);
+    return;
   }
+  const client = supabase!;
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  if (data.session?.user.is_anonymous) {
+    // Keep the anonymous identity so its owner can resume on this browser.
+    localStorage.setItem(demoExitKey, data.session.user.id);
+    return;
+  }
+  const { error: signOutError } = await client.auth.signOut({ scope: "local" });
+  if (signOutError) throw signOutError;
 }
 export async function savePost(
   entity: "listing" | "request",
@@ -393,7 +406,9 @@ export async function enterCampus(fields: CampusProfile) {
   if (error) throw error;
   if (data.session && !data.session.user.is_anonymous) await signOut();
   if (!data.session?.user.is_anonymous) result(await client.auth.signInAnonymously());
-  return result(await client.rpc("enter_campus_demo", {
+  const profileId = result(await client.rpc("enter_campus_demo", {
     p_name: fields.name, p_email: fields.email, p_hostel: fields.hostel,
   }));
+  localStorage.removeItem(demoExitKey);
+  return profileId;
 }

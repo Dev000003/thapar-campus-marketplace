@@ -314,7 +314,7 @@ export function Dashboard() {
                 })
               }
             >
-              Sign out
+              {classroom || !account.is_demo ? "Sign out" : "Exit demo"}
             </button>
           </div>
         </form>

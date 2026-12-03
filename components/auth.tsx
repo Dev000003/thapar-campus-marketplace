@@ -52,7 +52,7 @@ export function Auth() {
             {data.hostels.map((hall) => <option key={hall.code} value={hall.code}>{hall.name}</option>)}
           </select>
         </label>
-        <small>Use fictional details. This demo checks the email format and saves your session in this browser.</small>
+        <small>Use fictional details. To return to your demo profile after exiting, use the same name, email and hostel in this browser.</small>
         {error && <p className="notice error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>{busy ? "Opening…" : "Continue"}</button>
       </form>

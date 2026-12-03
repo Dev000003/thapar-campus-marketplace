@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { empty } from "@/lib/types";
-import { snapshot, photoUrls, supabase } from "@/lib/market";
+import { demoExitKey, snapshot, photoUrls, supabase } from "@/lib/market";
 import type { Snapshot } from "@/lib/types";
 export const explain = (e: unknown) =>
   e instanceof Error ? e.message : "The operation could not be completed.";
@@ -48,11 +48,16 @@ function useStoreValue() {
       supabase?.auth.onAuthStateChange((event) => {
         if (event !== "INITIAL_SESSION") setTimeout(() => void refresh(), 0);
       }) || {};
+    function onStorage(event: StorageEvent) {
+      if (event.key === demoExitKey) void refresh();
+    }
+    window.addEventListener("storage", onStorage);
     const timer = setInterval(() => {
       if (!document.hidden) void refresh();
     }, 300000);
     return () => {
       sub?.subscription.unsubscribe();
+      window.removeEventListener("storage", onStorage);
       clearInterval(timer);
     };
   }, [refresh]);
