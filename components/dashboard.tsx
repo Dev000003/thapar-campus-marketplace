@@ -113,7 +113,8 @@ export function Dashboard() {
         subtitle={
           account.full_name +
           " · " +
-          data.hostels.find((h) => h.code === account.hostel_code)?.name
+          data.hostels.find((h) => h.code === account.hostel_code)?.name +
+          ` · User ID ${account.public_id}`
         }
         action={
           <div className="actions"><Link className="btn" href="/statistics">Market statistics</Link>
@@ -293,7 +294,10 @@ export function Dashboard() {
           <div className="profile-info">
             <strong>Thapar email</strong>
             <span>{account.email}</span>
-
+          </div>
+          <div className="profile-info">
+            <strong>Public User ID</strong>
+            <span>{account.public_id}</span>
           </div>
           <div className="actions">
             <button className="btn primary" disabled={busy}>
@@ -314,7 +318,7 @@ export function Dashboard() {
                 })
               }
             >
-              {classroom || !account.is_demo ? "Sign out" : "Exit demo"}
+              {account.is_demo ? "Exit demo" : "Sign out"}
             </button>
           </div>
         </form>

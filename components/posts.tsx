@@ -164,7 +164,7 @@ export function Details({ id }: { id: string }) {
             </strong>
             <span>
               <MapPin size={14} />
-              {hostel?.name} · {relativeTime(l.created_at)}
+              {hostel?.name} · {student && `User ID ${student.public_id} · `}{relativeTime(l.created_at)}
             </span>
           </div>
           <div className="actions">

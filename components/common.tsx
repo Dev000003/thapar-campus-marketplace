@@ -75,7 +75,7 @@ export function Gate({ children }: { children: ReactNode }) {
         <p>
           Enter a fictional profile with an @thapar.edu address to try the marketplace.
         </p>
-        <Link className="btn primary" href="/login">
+        <Link className="btn primary" href="/register">
           Create a demo profile
         </Link>
       </div>

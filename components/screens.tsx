@@ -18,7 +18,7 @@ export function Screen({ parts }: { parts: string[] }) {
     { data, saved } = useMarket();
   if (!page) return <Home />;
   if (page === "register" || page === "login")
-    return <Auth key={page} />;
+    return <Auth key={page} register={page === "register"} />;
   const editId = params.get("edit") || undefined;
   let content;
   switch (page) {

@@ -60,7 +60,12 @@ async function allRows(
 export async function snapshot(): Promise<Snapshot> {
   if (configError)
     throw Error("Set both Supabase values in .env.local and restart Next.js.");
-  if (classroom) return local("snapshot");
+  if (classroom) {
+    const data = await local<Snapshot>("snapshot");
+    if (data.account && localStorage.getItem(demoExitKey) === data.account.id)
+      return { ...empty, hostels: data.hostels, categories: data.categories };
+    return data;
+  }
   const [session, hostels, categories] = await Promise.all([
     supabase!.auth.getSession(),
     allRows("hostels", "*", "name"),
@@ -75,7 +80,7 @@ export async function snapshot(): Promise<Snapshot> {
   if (!account) return base;
   const [students, listings, requests, conversations, members] =
     await Promise.all([
-      allRows("students", "id,full_name,hostel_code,is_demo"),
+      allRows("students", "id,full_name,hostel_code,is_demo,public_id"),
       allRows("listings", "*", "created_at", false, undefined, "id"),
       allRows("requests", "*", "created_at", false, undefined, "id"),
       allRows("conversations", "*", "created_at", false, undefined, "id"),
@@ -88,10 +93,11 @@ export async function snapshot(): Promise<Snapshot> {
         "student_id",
       ),
     ]);
+  const directory = students as unknown as Snapshot["students"];
   return {
     ...base,
-    account,
-    students,
+    account: { ...account, public_id: directory.find((student) => student.id === account.id)?.public_id },
+    students: directory,
     listings,
     requests,
     conversations,
@@ -108,7 +114,8 @@ export async function demoProfiles(): Promise<
 export const chooseDemo = (number: number) => local("persona", { number });
 export async function signOut() {
   if (classroom) {
-    await chooseDemo(0);
+    const { account } = await local<Snapshot>("snapshot");
+    if (account) localStorage.setItem(demoExitKey, account.id);
     return;
   }
   const client = supabase!;
@@ -400,7 +407,11 @@ export async function deleteListing(listing: Listing) {
 // Authentication transport lives here so forms can be redesigned independently.
 export type CampusProfile = { name: string; email: string; hostel: string };
 export async function enterCampus(fields: CampusProfile) {
-  if (classroom) return local("profile-login", fields);
+  if (classroom) {
+    const profileId = await local("profile-login", fields);
+    localStorage.removeItem(demoExitKey);
+    return profileId;
+  }
   const client = supabase!;
   const { data, error } = await client.auth.getSession();
   if (error) throw error;
@@ -411,4 +422,24 @@ export async function enterCampus(fields: CampusProfile) {
   }));
   localStorage.removeItem(demoExitKey);
   return profileId;
+}
+
+
+export async function resumeCampusById(publicId: string) {
+  const unavailable = "This ID is not linked to a saved session in this browser.";
+  if (!/^[1-9][0-9]{4}$/.test(publicId)) throw Error("Enter a five-digit User ID.");
+  if (classroom) {
+    const { account } = await local<Snapshot>("snapshot");
+    if (account?.public_id !== Number(publicId)) throw Error(unavailable);
+  } else {
+    const client = supabase!;
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!data.session?.user.is_anonymous) throw Error(unavailable);
+    const account = (result(await client.rpc("my_account")) || [])[0];
+    if (!account) throw Error(unavailable);
+    const profile = result(await client.from("students").select("public_id").eq("id", account.id).maybeSingle());
+    if (profile?.public_id !== Number(publicId)) throw Error(unavailable);
+  }
+  localStorage.removeItem(demoExitKey);
 }
