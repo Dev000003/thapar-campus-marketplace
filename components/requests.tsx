@@ -72,7 +72,7 @@ function RequestRow({ r, focus }: { r: CampusRequest; focus: boolean }) {
       <p className="preserve">{r.description}</p>
       <div className="location">
         <MapPin size={14} />
-        {hall} · {owner?.full_name} · {owner && `User ID ${owner.public_id} · `}
+        {hall} · {owner?.full_name} ·{" "}
         {r.status === "open" ? "Open" : "Fulfilled"}
       </div>
       {r.status === "open" && <MatchList id={r.id} revision={r.revision} />}

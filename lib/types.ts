@@ -7,12 +7,11 @@ export type Hostel = {
 export type Category = { slug: string; name: string; position: number };
 export type Student = {
   id: string;
-  public_id: number;
   full_name: string;
   hostel_code: string;
   is_demo: boolean;
 };
-export type Account = Student & { college_id: string; email: string };
+export type Account = Student & { college_id: string; email: string; public_id: number };
 export type ListingInput = {
   id: string;
   title: string;

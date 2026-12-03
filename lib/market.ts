@@ -78,9 +78,10 @@ export async function snapshot(): Promise<Snapshot> {
     return base;
   const account = (result(await supabase!.rpc("my_account")) || [])[0];
   if (!account) return base;
-  const [students, listings, requests, conversations, members] =
+  const [publicId, students, listings, requests, conversations, members] =
     await Promise.all([
-      allRows("students", "id,full_name,hostel_code,is_demo,public_id"),
+      supabase!.rpc("my_campus_user_id").then(result),
+      allRows("students", "id,full_name,hostel_code,is_demo"),
       allRows("listings", "*", "created_at", false, undefined, "id"),
       allRows("requests", "*", "created_at", false, undefined, "id"),
       allRows("conversations", "*", "created_at", false, undefined, "id"),
@@ -93,11 +94,10 @@ export async function snapshot(): Promise<Snapshot> {
         "student_id",
       ),
     ]);
-  const directory = students as unknown as Snapshot["students"];
   return {
     ...base,
-    account: { ...account, public_id: directory.find((student) => student.id === account.id)?.public_id },
-    students: directory,
+    account: { ...account, public_id: publicId },
+    students,
     listings,
     requests,
     conversations,
@@ -425,21 +425,42 @@ export async function enterCampus(fields: CampusProfile) {
 }
 
 
-export async function resumeCampusById(publicId: string) {
-  const unavailable = "This ID is not linked to a saved session in this browser.";
-  if (!/^[1-9][0-9]{4}$/.test(publicId)) throw Error("Enter a five-digit User ID.");
+export async function createDemoRecoveryCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const code = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  result(await supabase!.rpc("set_demo_recovery_code", { p_code: code }));
+  return code;
+}
+
+export async function resumeCampusById(userId: string, recoveryCode = "") {
+  const unavailable = "This profile has no saved session in this browser. Enter your private recovery code.";
+  if (!/^[1-9][0-9]{4}$/.test(userId)) throw Error("Enter a five-digit User ID.");
+  const id = Number(userId);
   if (classroom) {
     const { account } = await local<Snapshot>("snapshot");
-    if (account?.public_id !== Number(publicId)) throw Error(unavailable);
+    if (account?.public_id !== id) throw Error("This ID is not linked to your classroom session.");
   } else {
     const client = supabase!;
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
-    if (!data.session?.user.is_anonymous) throw Error(unavailable);
-    const account = (result(await client.rpc("my_account")) || [])[0];
-    if (!account) throw Error(unavailable);
-    const profile = result(await client.from("students").select("public_id").eq("id", account.id).maybeSingle());
-    if (profile?.public_id !== Number(publicId)) throw Error(unavailable);
+    const savedId = data.session?.user.is_anonymous
+      ? result(await client.rpc("my_campus_user_id"))
+      : null;
+    if (savedId !== id) {
+      if (!recoveryCode) throw Error(unavailable);
+      const code = recoveryCode.toLowerCase();
+      if (!/^[0-9a-f]{32}$/.test(code)) throw Error("Enter your 32-character recovery code.");
+      const recovery = createClient(url!, key!, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const { session } = result(await recovery.auth.signInAnonymously());
+      if (!session) throw Error("Could not start a recovery session.");
+      result(await recovery.rpc("recover_demo_profile", { p_user_id: id, p_code: code }));
+      result(await client.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      }));
+    }
   }
   localStorage.removeItem(demoExitKey);
 }

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { enterCampus, resumeCampusById } from "@/lib/market";
+import { classroom, enterCampus, resumeCampusById } from "@/lib/market";
 import { Heading } from "./common";
 import { explain, useMarket } from "./store";
 
@@ -21,7 +21,10 @@ export function Auth({ register = false }: { register?: boolean }) {
 
     try {
       if (useId) {
-        await resumeCampusById(String(form.get("publicId")).trim());
+        await resumeCampusById(
+          String(form.get("publicId")).trim(),
+          String(form.get("recoveryCode") || "").trim(),
+        );
       } else {
         await enterCampus({
           name: String(form.get("name")).trim(),
@@ -48,7 +51,13 @@ export function Auth({ register = false }: { register?: boolean }) {
               User ID
               <input name="publicId" type="text" inputMode="numeric" pattern="[1-9][0-9]{4}" maxLength={5} required autoComplete="off" />
             </label>
-            <small>Use the browser where you created your profile.</small>
+            {!classroom && (
+              <label>
+                Recovery code
+                <input name="recoveryCode" type="password" maxLength={32} autoComplete="off" />
+                <small>Needed on a new browser. Get your code from your dashboard while signed in.</small>
+              </label>
+            )}
           </>
         ) : (
           <>
@@ -67,7 +76,7 @@ export function Auth({ register = false }: { register?: boolean }) {
                 {data.hostels.map((hall) => <option key={hall.code} value={hall.code}>{hall.name}</option>)}
               </select>
             </label>
-            <small>Use fictional details. Your public User ID appears on your dashboard.</small>
+            <small>Use fictional details. Your private User ID appears on your dashboard.</small>
           </>
         )}
         {error && <p className="notice error" role="alert">{error}</p>}

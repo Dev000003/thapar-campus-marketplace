@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMarket, explain } from "./store";
 import {
+  createDemoRecoveryCode,
   deleteListing,
   setStatus,
   signOut,
@@ -17,6 +18,7 @@ export function Dashboard() {
   const { data, refresh } = useMarket(),
     account = data.account!,
     router = useRouter();
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [tab, setTab] = useState("Listings"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -296,9 +298,24 @@ export function Dashboard() {
             <span>{account.email}</span>
           </div>
           <div className="profile-info">
-            <strong>Public User ID</strong>
+            <strong>Private User ID</strong>
             <span>{account.public_id}</span>
           </div>
+          {!classroom && account.is_demo && (
+            <div className="profile-info">
+              <strong>Sign in on another browser</strong>
+              <span>Save a recovery code privately. Generating a code replaces any previous code.</span>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => void run(async () => setRecoveryCode(await createDemoRecoveryCode()))}
+              >
+                Generate recovery code
+              </button>
+              {recoveryCode && <code role="status">{recoveryCode}</code>}
+            </div>
+          )}
           <div className="actions">
             <button className="btn primary" disabled={busy}>
               Save profile
