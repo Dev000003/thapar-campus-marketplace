@@ -1,0 +1,13 @@
+erDiagram
+  AUTH_USERS ||--o| STUDENTS : authenticates
+  HOSTELS ||--o{ STUDENTS : houses
+  STUDENTS ||--o{ LISTINGS : sells
+  STUDENTS ||--o{ REQUESTS : requests
+  CATEGORIES ||--o{ LISTINGS : categorizes
+  CATEGORIES ||--o{ REQUESTS : categorizes
+  STUDENTS ||--o{ CONVERSATIONS : starts
+  LISTINGS o|--o{ CONVERSATIONS : concerns
+  REQUESTS o|--o{ CONVERSATIONS : concerns
+  CONVERSATIONS ||--|{ CONVERSATION_MEMBERS : includes
+  STUDENTS ||--o{ CONVERSATION_MEMBERS : participates
+  CONVERSATION_MEMBERS ||--o{ MESSAGES : sends

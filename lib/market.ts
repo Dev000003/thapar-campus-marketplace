@@ -1,0 +1,407 @@
+import { validatePhoto } from "./photo-validation.mjs";
+export { validatePhoto } from "./photo-validation.mjs";
+import { createClient } from "@supabase/supabase-js";
+import type {
+  Snapshot,
+  ListingInput,
+  RequestInput,
+  Message,
+  Listing,
+} from "./types";
+import { empty } from "./types";
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+  key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const classroom = !url && !key;
+const configError = Boolean(url) !== Boolean(key);
+export const supabase = url && key ? createClient(url, key) : null;
+export const campusDomain = "thapar.edu";
+const bucket = "listing-photos";
+async function local<T>(
+  op: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  const res = await fetch("/api/classroom", {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op, ...body }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw Error(json.error || "The classroom request failed.");
+  return json.data;
+}
+function result<T>(r: { data: T; error: { message: string } | null }): T {
+  if (r.error) throw Error(r.error.message);
+  return r.data;
+}
+async function allRows(
+  table: string,
+  select = "*",
+  order = "id",
+  ascending = true,
+  filter?: [string, string],
+  secondary?: string,
+) {
+  const rows = [];
+  for (let from = 0; ; from += 500) {
+    let query = supabase!
+      .from(table)
+      .select(select)
+      .order(order, { ascending });
+    if (secondary) query = query.order(secondary);
+    if (filter) query = query.eq(...filter);
+    const page = result(await query.range(from, from + 499)) || [];
+    rows.push(...page);
+    if (page.length < 500) break;
+  }
+  return rows;
+}
+export async function snapshot(): Promise<Snapshot> {
+  if (configError)
+    throw Error("Set both Supabase values in .env.local and restart Next.js.");
+  if (classroom) return local("snapshot");
+  const [session, hostels, categories] = await Promise.all([
+    supabase!.auth.getSession(),
+    allRows("hostels", "*", "name"),
+    allRows("categories", "*", "position"),
+  ]);
+  if (session.error) throw session.error;
+  const base = { ...empty, hostels, categories } as unknown as Snapshot;
+  if (!session.data.session) return base;
+  const account = (result(await supabase!.rpc("my_account")) || [])[0];
+  if (!account) return base;
+  const [students, listings, requests, conversations, members] =
+    await Promise.all([
+      allRows("students", "id,full_name,hostel_code,is_demo"),
+      allRows("listings", "*", "created_at", false, undefined, "id"),
+      allRows("requests", "*", "created_at", false, undefined, "id"),
+      allRows("conversations", "*", "created_at", false, undefined, "id"),
+      allRows(
+        "conversation_members",
+        "*",
+        "conversation_id",
+        true,
+        undefined,
+        "student_id",
+      ),
+    ]);
+  return {
+    ...base,
+    account,
+    students,
+    listings,
+    requests,
+    conversations,
+    members,
+  } as unknown as Snapshot;
+}
+export async function demoProfiles(): Promise<
+  { number: number; full_name: string; id: string }[]
+> {
+  const res = await fetch("/api/classroom", { cache: "no-store" });
+  if (!res.ok) throw Error("Classroom profiles unavailable.");
+  return (await res.json()).personas;
+}
+export const chooseDemo = (number: number) => local("persona", { number });
+export async function signOut() {
+  if (classroom) await chooseDemo(0);
+  else {
+    const { error } = await supabase!.auth.signOut({ scope: "local" });
+    if (error) throw error;
+  }
+}
+export async function savePost(
+  entity: "listing" | "request",
+  input: ListingInput | RequestInput,
+  editing = false,
+  revision?: number,
+) {
+  if (classroom) return local<string>(entity, { input, editing, revision });
+  const { id, ...fields } = input,
+    table = entity === "listing" ? "listings" : "requests";
+  const values: Record<string, unknown> = { ...input };
+  const query = editing
+    ? supabase!
+        .from(table)
+        .update(fields)
+        .eq("id", id)
+        .eq("revision", revision!)
+    : supabase!.from(table).insert(values);
+  const saved = result(await query.select("id").single());
+  if (!saved) throw Error("The post could not be saved.");
+  return saved.id as string;
+}
+export async function setStatus(
+  entity: "listing" | "request",
+  id: string,
+  status: string,
+  expected?: string,
+) {
+  if (classroom) return local("status", { entity, id, status, expected });
+  if (entity === "listing")
+    return result(
+      await supabase!.rpc("set_listing_status", {
+        p_id: id,
+        p_expected: expected,
+        p_next: status,
+      }),
+    );
+  result(
+    await supabase!
+      .from("requests")
+      .update({ status })
+      .eq("id", id)
+      .select("id")
+      .single(),
+  );
+}
+export async function updateProfile(
+  id: string,
+  full_name: string,
+  hostel_code: string,
+) {
+  if (classroom) return local("profile", { full_name, hostel_code });
+  result(
+    await supabase!
+      .from("students")
+      .update({ full_name, hostel_code })
+      .eq("id", id)
+      .select("id")
+      .single(),
+  );
+}
+export async function openThread(
+  entity: "listing" | "request",
+  id: string,
+): Promise<string> {
+  if (classroom) return local("open", { [entity]: id });
+  return result(
+    await supabase!.rpc("start_conversation", {
+      p_listing: entity === "listing" ? id : null,
+      p_request: entity === "request" ? id : null,
+    }),
+  );
+}
+export async function history(thread: string): Promise<Message[]> {
+  if (classroom) return local("history", { thread });
+  return (await allRows(
+    "messages",
+    "*",
+    "created_at",
+    true,
+    ["conversation_id", thread],
+    "id",
+  )) as unknown as Message[];
+}
+export async function sendMessage(id: string, thread: string, body: string) {
+  if (classroom) return local<Message>("send", { id, thread, body });
+  return result(
+    await supabase!
+      .from("messages")
+      .insert({ id, conversation_id: thread, body })
+      .select()
+      .single(),
+  );
+}
+const ext: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+export async function uploadPhotos(
+  files: File[],
+  seller: string,
+  listing: string,
+) {
+  if (files.length > 4) throw Error("Choose up to four photos per listing.");
+  await Promise.all(files.map(validatePhoto));
+  const paths: string[] = [],
+    batch = crypto.randomUUID();
+  try {
+    for (const file of files) {
+      const filename =
+        String(paths.length).padStart(2, "0") +
+        crypto.randomUUID().slice(2) +
+        "." +
+        ext[file.type];
+      const path = [seller, listing, batch, filename].join("/");
+      if (classroom) {
+        const form = new FormData();
+        form.set("file", file);
+        form.set("path", path);
+        const res = await fetch("/api/classroom", {
+          method: "POST",
+          body: form,
+        });
+        if (!res.ok) throw Error((await res.json()).error);
+      } else {
+        result(
+          await supabase!.storage
+            .from(bucket)
+            .upload(path, file, { contentType: file.type, upsert: false }),
+        );
+      }
+      paths.push(path);
+    }
+    return paths;
+  } catch (e) {
+    if (paths.length) await removePhotos(paths).catch(() => {});
+    throw e;
+  }
+}
+export async function removePhotos(paths: string[]) {
+  if (!paths.length) return;
+  if (classroom) await local("remove", { paths });
+  else result(await supabase!.storage.from(bucket).remove(paths));
+}
+export async function photoUrls(
+  paths: string[],
+): Promise<Record<string, string>> {
+  const urls: Record<string, string> = {},
+    privatePaths = [];
+  for (const path of [...new Set(paths)]) {
+    if (path.startsWith("demo/")) urls[path] = "/catalog/" + path.slice(5);
+    else if (classroom)
+      urls[path] = "/api/classroom?photo=" + encodeURIComponent(path);
+    else privatePaths.push(path);
+  }
+  if (privatePaths.length) {
+    const results = result(
+      await supabase!.storage.from(bucket).createSignedUrls(privatePaths, 3600),
+    );
+    for (const row of results || [])
+      if (row.path && row.signedUrl) urls[row.path] = row.signedUrl;
+  }
+  return urls;
+}
+export async function gallery(listing: Listing): Promise<string[]> {
+  if (!listing.cover_path) return [];
+  if (listing.cover_path.startsWith("demo/")) return [listing.cover_path];
+  const folder = listing.cover_path.slice(
+    0,
+    listing.cover_path.lastIndexOf("/"),
+  );
+  const files = classroom
+    ? await local<string[]>("gallery", { folder })
+    : (
+        result(
+          await supabase!.storage.from(bucket).list(folder, { limit: 100 }),
+        ) || []
+      )
+        .filter((r) => r.id)
+        .map((r) => folder + "/" + r.name);
+  return [
+    ...new Set([...(listing.cover_path ? [listing.cover_path] : []), ...files]),
+  ];
+}
+export type Filters = {
+  query?: string;
+  category?: string;
+  hostel?: string;
+  min?: number | null;
+  max?: number | null;
+  kind?: string;
+  sort?: string;
+};
+export async function searchListings(f: Filters): Promise<Listing[]> {
+  if (classroom) return local("search", { ...f });
+  const params = {
+    p_query: f.query || "",
+    p_category: f.category || null,
+    p_hostel: f.hostel || null,
+    p_min: f.min ?? null,
+    p_max: f.max ?? null,
+    p_kind: f.kind || null,
+    p_sort: f.sort || "newest",
+  };
+  const rows: Listing[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const page =
+      result(
+        await supabase!
+          .rpc("search_listings", params)
+          .range(offset, offset + 499),
+      ) || [];
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
+}
+export async function matches(id: string): Promise<Listing[]> {
+  return classroom
+    ? local("matches", { id })
+    : result(await supabase!.rpc("matching_listings", { p_request: id }));
+}
+export type Stats = {
+  totals: {
+    listings: number;
+    available: number;
+    sold: number;
+    exchanged: number;
+    average_inr: number | null;
+  };
+  hostels: { code: string; name: string; listings: number }[];
+  categories: {
+    slug: string;
+    name: string;
+    listings: number;
+    average_inr: number | null;
+  }[];
+};
+export async function stats(): Promise<Stats> {
+  if (classroom) return local("stats");
+  const [a, b, c] = await Promise.all([
+    supabase!.from("marketplace_stats").select().single(),
+    supabase!
+      .from("hostel_listing_stats")
+      .select()
+      .order("listings", { ascending: false })
+      .order("name"),
+    supabase!
+      .from("category_listing_stats")
+      .select()
+      .order("listings", { ascending: false })
+      .order("name"),
+  ]);
+  return {
+    totals: result(a),
+    hostels: result(b),
+    categories: result(c),
+  } as Stats;
+}
+export async function deleteListing(listing: Listing) {
+  const paths = (await gallery(listing)).filter((p) => !p.startsWith("demo/"));
+  if (classroom)
+    await local("delete", { id: listing.id, revision: listing.revision });
+  else
+    result(
+      await supabase!
+        .from("listings")
+        .delete()
+        .eq("id", listing.id)
+        .eq("revision", listing.revision)
+        .select("id")
+        .single(),
+    );
+  await removePhotos(paths);
+}
+
+// Authentication transport lives here so forms can be redesigned independently.
+export type CampusProfile = { name: string; email: string; hostel: string };
+export async function enterCampus(fields: CampusProfile) {
+  if (classroom) return local("profile-login", fields);
+  return result(await supabase!.rpc("enter_campus", {
+    p_name: fields.name, p_email: fields.email, p_hostel: fields.hostel,
+  }));
+}
+export async function hasSession() {
+  if (!supabase) return false;
+  const {data, error} = await supabase.auth.getSession();
+  if (error) throw error;
+  return Boolean(data.session);
+}
+export async function startCampusLogin(redirectTo: string) {
+  const {error} = await supabase!.auth.signInWithOAuth({provider: "google", options: {
+    redirectTo, queryParams: {hd: campusDomain, prompt: "select_account"},
+  }});
+  if (error) throw error;
+}

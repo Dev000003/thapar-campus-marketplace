@@ -1,0 +1,35 @@
+/* Edit these tokens to change typography, density, borders or either colour scheme. */
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --canvas: #fff;
+  --soft: #f5f5f3;
+  --hover: #eeefec;
+  --ink: #17191a;
+  --muted: #5e645f;
+  --line: #dcded9;
+  --accent: #a53d29;
+  --accent-soft: #fbede7;
+  --action: #181b1b;
+  --action-ink: #fff;
+  --alert: #a22d25;
+  --rail: 214px;
+  --mast: 66px;
+  --radius: 9px;
+  --font: "Inter Variable", Arial, Helvetica, sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #191c1d;
+  --canvas: #121415;
+  --soft: #222627;
+  --hover: #303536;
+  --ink: #f3f4f0;
+  --muted: #b0b7b2;
+  --line: #3b4140;
+  --accent: #f4a288;
+  --accent-soft: #382922;
+  --action: #eeefeb;
+  --action-ink: #151717;
+  --alert: #ffb0a2;
+}

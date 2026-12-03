@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.classroom/
+.env*
+!.env.example
+!.env.seed.example
+*.tsbuildinfo
+supabase/.temp/
+supabase/.branches/
+.DS_Store
